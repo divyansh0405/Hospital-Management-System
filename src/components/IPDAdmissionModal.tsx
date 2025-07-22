@@ -28,7 +28,7 @@ const IPDAdmissionModal: React.FC<IPDAdmissionModalProps> = ({
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [formData, setFormData] = useState({
     bed_number: '',
-    room_type: 'GENERAL' as 'GENERAL' | 'PRIVATE' | 'ICU' | 'EMERGENCY',
+    room_type: 'general' as 'general' | 'private' | 'icu' | 'emergency',
     department: '',
     daily_rate: '',
     expected_discharge: '',
@@ -101,7 +101,7 @@ const IPDAdmissionModal: React.FC<IPDAdmissionModalProps> = ({
         .from('patient_admissions')
         .select('id')
         .eq('bed_number', formData.bed_number)
-        .eq('status', 'ACTIVE')
+        .eq('status', 'active')
         .single();
 
       if (bedCheckError && bedCheckError.code !== 'PGRST116') {
@@ -120,7 +120,7 @@ const IPDAdmissionModal: React.FC<IPDAdmissionModalProps> = ({
         .from('patient_admissions')
         .select('id')
         .eq('patient_id', selectedPatient.id)
-        .eq('status', 'ACTIVE')
+        .eq('status', 'active')
         .single();
 
       if (admissionCheckError && admissionCheckError.code !== 'PGRST116') {
@@ -143,7 +143,7 @@ const IPDAdmissionModal: React.FC<IPDAdmissionModalProps> = ({
         daily_rate: parseFloat(formData.daily_rate),
         admission_date: new Date().toISOString().split('T')[0],
         expected_discharge: formData.expected_discharge,
-        status: 'ACTIVE',
+        status: 'active',
         admission_notes: formData.admission_notes,
         admitted_by: currentUser.id
       };
@@ -174,7 +174,7 @@ const IPDAdmissionModal: React.FC<IPDAdmissionModalProps> = ({
     setSearchTerm('');
     setFormData({
       bed_number: '',
-      room_type: 'GENERAL',
+      room_type: 'general',
       department: '',
       daily_rate: '',
       expected_discharge: '',
@@ -272,10 +272,10 @@ const IPDAdmissionModal: React.FC<IPDAdmissionModalProps> = ({
                 className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
                 required
               >
-                <option value="GENERAL">🏨 General Ward</option>
-                <option value="PRIVATE">🛏️ Private Room</option>
-                <option value="ICU">🏥 ICU</option>
-                <option value="EMERGENCY">🚑 Emergency</option>
+                <option value="general">🏨 General Ward</option>
+                <option value="private">🛏️ Private Room</option>
+                <option value="icu">🏥 ICU</option>
+                <option value="emergency">🚑 Emergency</option>
               </select>
             </div>
 
