@@ -15,13 +15,15 @@ interface PreOperativeOrdersFormProps {
     doctorName?: string;
   };
   onSave?: (data: any) => void;
+  savedData?: any; // Previously saved form data
 }
 
 const PreOperativeOrdersForm: React.FC<PreOperativeOrdersFormProps> = ({
   isOpen,
   onClose,
   patientData,
-  onSave
+  onSave,
+  savedData
 }) => {
   const [formData, setFormData] = useState({
     // Patient Header Section
@@ -33,34 +35,34 @@ const PreOperativeOrdersForm: React.FC<PreOperativeOrdersFormProps> = ({
     consultantName: patientData.doctorName || '',
     
     // Orders Section
-    writtenConsent: false,
-    nbmAfterTime: '',
-    nbmAfterDate: '',
-    bathShowerTime: '',
-    bathShowerYesNo: '',
-    enemaType: 'Simple',
-    enemaTime: '',
-    enemaYesNo: '',
-    removeDenturesEtc: false,
-    skinPreparation: false,
-    transferToOTTime: '',
-    specialOrders: '',
+    writtenConsent: savedData?.writtenConsent || false,
+    nbmAfterTime: savedData?.nbmAfterTime || '',
+    nbmAfterDate: savedData?.nbmAfterDate || '',
+    bathShowerTime: savedData?.bathShowerTime || '',
+    bathShowerYesNo: savedData?.bathShowerYesNo || '',
+    enemaType: savedData?.enemaType || 'Simple',
+    enemaTime: savedData?.enemaTime || '',
+    enemaYesNo: savedData?.enemaYesNo || '',
+    removeDenturesEtc: savedData?.removeDenturesEtc || false,
+    skinPreparation: savedData?.skinPreparation || false,
+    transferToOTTime: savedData?.transferToOTTime || '',
+    specialOrders: savedData?.specialOrders || '',
     
     // Body Diagram Notes (6 text areas)
-    diagramNote1: '',
-    diagramNote2: '',
-    diagramNote3: '',
-    diagramNote4: '',
-    diagramNote5: '',
-    diagramNote6: '',
+    diagramNote1: savedData?.diagramNote1 || '',
+    diagramNote2: savedData?.diagramNote2 || '',
+    diagramNote3: savedData?.diagramNote3 || '',
+    diagramNote4: savedData?.diagramNote4 || '',
+    diagramNote5: savedData?.diagramNote5 || '',
+    diagramNote6: savedData?.diagramNote6 || '',
     
     // Signatures
-    nurseName: '',
-    nurseDate: new Date().toISOString().split('T')[0],
-    nurseTime: '',
-    surgeonName: '',
-    surgeonDate: new Date().toISOString().split('T')[0],
-    surgeonTime: ''
+    nurseName: savedData?.nurseName || '',
+    nurseDate: savedData?.nurseDate || new Date().toISOString().split('T')[0],
+    nurseTime: savedData?.nurseTime || '',
+    surgeonName: savedData?.surgeonName || '',
+    surgeonDate: savedData?.surgeonDate || new Date().toISOString().split('T')[0],
+    surgeonTime: savedData?.surgeonTime || ''
   });
 
   const handleInputChange = (field: string, value: string | boolean) => {
@@ -211,8 +213,10 @@ const PreOperativeOrdersForm: React.FC<PreOperativeOrdersFormProps> = ({
             border: 1px solid #333;
             padding: 5px;
             min-height: 40px;
-            width: 100%;
+            width: calc(100% - 2px);
             margin-top: 5px;
+            box-sizing: border-box;
+            word-wrap: break-word;
           }
           
           .diagram-section {

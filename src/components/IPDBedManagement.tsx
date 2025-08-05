@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Search, Bed, User, Users, Activity, Shuffle, AlertCircle, Plus, Clock, Play, Square } from 'lucide-react';
 import toast from 'react-hot-toast';
 import HospitalService from '../services/hospitalService';
-import type { PatientWithRelations } from '../config/supabaseNew';
+import type { PatientWithRelations, PatientAdmissionWithRelations } from '../config/supabaseNew';
+import { HOSPITAL_ID } from '../config/supabaseNew';
 import ProcedureConsentForm from './ProcedureConsentForm';
 import IPDConsentForm from './IPDConsentForm';
 import ClinicalRecordForm from './ClinicalRecordForm';
@@ -18,6 +19,13 @@ import PACRecordForm from './PACRecordForm';
 import PreOperativeOrdersForm from './PreOperativeOrdersForm';
 import PreOpChecklistForm from './PreOpChecklistForm';
 import SurgicalSafetyChecklist from './SurgicalSafetyChecklist';
+import AnaesthesiaNotesForm from './AnaesthesiaNotesForm';
+import IntraOperativeNotesForm from './IntraOperativeNotesForm';
+import PostOperativeOrdersForm from './PostOperativeOrdersForm';
+import PhysiotherapyNotesForm from './PhysiotherapyNotesForm';
+import BloodTransfusionMonitoringForm from './BloodTransfusionMonitoringForm';
+import DischargePatientModal from './DischargePatientModal';
+import PatientAdmissionForm from './PatientAdmissionForm';
 import { storeIPDNumberForBed } from '../utils/ipdUtils';
 
 interface BedData {
@@ -26,16 +34,11 @@ interface BedData {
   status: 'occupied' | 'vacant';
   patient?: PatientWithRelations;
   admissionDate?: string;
+  admissionId?: string; // Store the real admission ID from database
   ipdNumber?: string; // Store the IPD number generated at admission
   tatStartTime?: number; // TAT start timestamp
   tatStatus?: 'idle' | 'running' | 'completed' | 'expired';
   tatRemainingSeconds?: number; // Remaining seconds for TAT
-  consultantNotes?: Array<{
-    id: string;
-    note: string;
-    addedBy: string;
-    timestamp: string;
-  }>;
   consentFormData?: any; // Store consent form data
   consentFormSubmitted?: boolean; // Track if consent form was submitted
   clinicalRecordData?: any; // Store clinical record data
@@ -54,112 +57,38 @@ interface BedData {
   preOpChecklistSubmitted?: boolean; // Track if Pre-OP-Check List was submitted
   surgicalSafetyData?: any; // Store Surgical Safety Checklist data
   surgicalSafetySubmitted?: boolean; // Track if Surgical Safety Checklist was submitted
+  anaesthesiaNotesData?: any; // Store Anaesthesia Notes data
+  anaesthesiaNotesSubmitted?: boolean; // Track if Anaesthesia Notes was submitted
+  intraOperativeNotesData?: any; // Store Intra Operative Notes data
+  intraOperativeNotesSubmitted?: boolean; // Track if Intra Operative Notes was submitted
+  postOperativeOrdersData?: any; // Store Post Operative Orders data
+  postOperativeOrdersSubmitted?: boolean; // Track if Post Operative Orders was submitted
+  physiotherapyNotesData?: any; // Store Physiotherapy Notes data
+  physiotherapyNotesSubmitted?: boolean; // Track if Physiotherapy Notes was submitted
+  bloodTransfusionData?: any; // Store Blood Transfusion Monitoring data
+  bloodTransfusionSubmitted?: boolean; // Track if Blood Transfusion Monitoring was submitted
 }
 
 interface PatientSelectionModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSelectPatient: (patient: PatientWithRelations) => void;
+  customAdmissionDate: string;
+  setCustomAdmissionDate: (date: string) => void;
+  useCustomDate: boolean;
+  setUseCustomDate: (use: boolean) => void;
 }
 
-interface NotesModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  bedData: BedData | null;
-  noteType: 'consultant' | 'nursing';
-  onAddNote: (note: string) => void;
-}
 
-const NotesModal: React.FC<NotesModalProps> = ({ isOpen, onClose, bedData, noteType, onAddNote }) => {
-  const [newNote, setNewNote] = useState('');
-
-  if (!isOpen || !bedData) return null;
-
-  const notes = bedData.consultantNotes || [];
-  const title = 'Consultant Notes';
-  const icon = '👨‍⚕️';
-
-  const handleAddNote = () => {
-    if (newNote.trim()) {
-      onAddNote(newNote.trim());
-      setNewNote('');
-    }
-  };
-
-  return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-hidden">
-        <div className="p-6">
-          <div className="flex justify-between items-center mb-6">
-            <h2 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
-              <span>{icon}</span>
-              {title} - Bed {bedData.number}
-            </h2>
-            <button
-              onClick={onClose}
-              className="text-gray-500 hover:text-gray-700 text-2xl font-bold"
-            >
-              ×
-            </button>
-          </div>
-
-          {bedData.patient && (
-            <div className="bg-blue-50 p-3 rounded-lg mb-4">
-              <p className="text-sm text-gray-700">
-                <strong>Patient:</strong> {bedData.patient.first_name} {bedData.patient.last_name} 
-                ({bedData.patient.patient_id})
-              </p>
-            </div>
-          )}
-
-          {/* Add new note */}
-          <div className="mb-6">
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Add New Note
-            </label>
-            <div className="flex gap-2">
-              <textarea
-                value={newNote}
-                onChange={(e) => setNewNote(e.target.value)}
-                placeholder={`Enter ${noteType} note...`}
-                className="flex-1 px-3 py-2 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 resize-none"
-                rows={3}
-              />
-              <button
-                onClick={handleAddNote}
-                disabled={!newNote.trim()}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                Add Note
-              </button>
-            </div>
-          </div>
-
-          {/* Notes list */}
-          <div className="space-y-3 max-h-96 overflow-y-auto">
-            {notes.length === 0 ? (
-              <p className="text-center text-gray-500 py-8">No notes added yet</p>
-            ) : (
-              notes.map((note) => (
-                <div key={note.id} className="bg-gray-50 p-4 rounded-lg">
-                  <div className="flex justify-between items-start mb-2">
-                    <p className="text-sm font-medium text-gray-700">{note.addedBy}</p>
-                    <p className="text-xs text-gray-500">
-                      {new Date(note.timestamp).toLocaleString()}
-                    </p>
-                  </div>
-                  <p className="text-gray-800 whitespace-pre-wrap">{note.note}</p>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-const PatientSelectionModal: React.FC<PatientSelectionModalProps> = ({ isOpen, onClose, onSelectPatient }) => {
+const PatientSelectionModal: React.FC<PatientSelectionModalProps> = ({ 
+  isOpen, 
+  onClose, 
+  onSelectPatient, 
+  customAdmissionDate, 
+  setCustomAdmissionDate, 
+  useCustomDate, 
+  setUseCustomDate 
+}) => {
   const [patients, setPatients] = useState<PatientWithRelations[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
@@ -220,6 +149,60 @@ const PatientSelectionModal: React.FC<PatientSelectionModalProps> = ({ isOpen, o
               placeholder="Search by name, ID, or phone..."
               className="block w-full pl-10 pr-3 py-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500"
             />
+          </div>
+
+          {/* Admission Date Selection */}
+          <div className="mb-6 p-4 bg-blue-50 rounded-lg border border-blue-200">
+            <h3 className="text-lg font-semibold text-blue-800 mb-4">📅 Admission Date</h3>
+            
+            <div className="space-y-3">
+              <div className="flex items-center">
+                <input
+                  type="radio"
+                  id="today"
+                  name="admissionDate"
+                  checked={!useCustomDate}
+                  onChange={() => setUseCustomDate(false)}
+                  className="mr-3 h-4 w-4 text-blue-600 focus:ring-blue-500"
+                />
+                <label htmlFor="today" className="text-sm font-medium text-gray-700">
+                  Use Today's Date ({new Date().toLocaleDateString()})
+                </label>
+              </div>
+              
+              <div className="flex items-center">
+                <input
+                  type="radio"
+                  id="custom"
+                  name="admissionDate"
+                  checked={useCustomDate}
+                  onChange={() => setUseCustomDate(true)}
+                  className="mr-3 h-4 w-4 text-blue-600 focus:ring-blue-500"
+                />
+                <label htmlFor="custom" className="text-sm font-medium text-gray-700">
+                  Use Custom Date (Backdate)
+                </label>
+              </div>
+              
+              {useCustomDate && (
+                <div className="ml-7">
+                  <input
+                    type="date"
+                    value={customAdmissionDate}
+                    onChange={(e) => {
+                      console.log('📅 Date changed to:', e.target.value);
+                      setCustomAdmissionDate(e.target.value);
+                    }}
+                    max={new Date().toISOString().split('T')[0]} // Prevent future dates
+                    min="2020-01-01" // Set a reasonable minimum date
+                    className="px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <p className="text-xs text-gray-600 mt-1">
+                    Select a past date for backdated admission
+                  </p>
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Patient List */}
@@ -312,11 +295,10 @@ const IPDBedManagement: React.FC = () => {
   const [filterStatus, setFilterStatus] = useState<'all' | 'occupied' | 'vacant'>('all');
   const [showPatientSelection, setShowPatientSelection] = useState(false);
   const [selectedBedForAdmission, setSelectedBedForAdmission] = useState<string | null>(null);
+  const [customAdmissionDate, setCustomAdmissionDate] = useState<string>('');
+  const [useCustomDate, setUseCustomDate] = useState(false);
   const [showProcedureConsent, setShowProcedureConsent] = useState(false);
   const [selectedPatientForConsent, setSelectedPatientForConsent] = useState<PatientWithRelations | null>(null);
-  const [showNotesModal, setShowNotesModal] = useState(false);
-  const [selectedBedForNotes, setSelectedBedForNotes] = useState<BedData | null>(null);
-  const [noteType, setNoteType] = useState<'consultant' | 'nursing'>('consultant');
   const [showIPDConsentForm, setShowIPDConsentForm] = useState(false);
   const [selectedPatientForIPDConsent, setSelectedPatientForIPDConsent] = useState<PatientWithRelations | null>(null);
   const [selectedBedForIPDConsent, setSelectedBedForIPDConsent] = useState<BedData | null>(null);
@@ -358,6 +340,40 @@ const IPDBedManagement: React.FC = () => {
   const [showSurgicalSafety, setShowSurgicalSafety] = useState(false);
   const [selectedPatientForSurgicalSafety, setSelectedPatientForSurgicalSafety] = useState<PatientWithRelations | null>(null);
   const [selectedBedForSurgicalSafety, setSelectedBedForSurgicalSafety] = useState<BedData | null>(null);
+  
+  // Anaesthesia Notes Form state
+  const [showAnaesthesiaNotes, setShowAnaesthesiaNotes] = useState(false);
+  const [selectedPatientForAnaesthesiaNotes, setSelectedPatientForAnaesthesiaNotes] = useState<PatientWithRelations | null>(null);
+  const [selectedBedForAnaesthesiaNotes, setSelectedBedForAnaesthesiaNotes] = useState<BedData | null>(null);
+  
+  // Intra Operative Notes Form state
+  const [showIntraOperativeNotes, setShowIntraOperativeNotes] = useState(false);
+  const [selectedPatientForIntraOperativeNotes, setSelectedPatientForIntraOperativeNotes] = useState<PatientWithRelations | null>(null);
+  const [selectedBedForIntraOperativeNotes, setSelectedBedForIntraOperativeNotes] = useState<BedData | null>(null);
+  
+  // Post Operative Orders Form state
+  const [showPostOperativeOrders, setShowPostOperativeOrders] = useState(false);
+  const [selectedPatientForPostOperativeOrders, setSelectedPatientForPostOperativeOrders] = useState<PatientWithRelations | null>(null);
+  const [selectedBedForPostOperativeOrders, setSelectedBedForPostOperativeOrders] = useState<BedData | null>(null);
+  
+  // Physiotherapy Notes Form state
+  const [showPhysiotherapyNotes, setShowPhysiotherapyNotes] = useState(false);
+  const [selectedPatientForPhysiotherapyNotes, setSelectedPatientForPhysiotherapyNotes] = useState<PatientWithRelations | null>(null);
+  const [selectedBedForPhysiotherapyNotes, setSelectedBedForPhysiotherapyNotes] = useState<BedData | null>(null);
+  
+  // Blood Transfusion Monitoring Form state
+  const [showBloodTransfusion, setShowBloodTransfusion] = useState(false);
+  const [selectedPatientForBloodTransfusion, setSelectedPatientForBloodTransfusion] = useState<Patient | null>(null);
+  const [selectedBedForBloodTransfusion, setSelectedBedForBloodTransfusion] = useState<BedData | null>(null);
+  
+  // Discharge Modal state
+  const [showDischargeModal, setShowDischargeModal] = useState(false);
+  const [selectedAdmissionForDischarge, setSelectedAdmissionForDischarge] = useState<PatientAdmissionWithRelations | null>(null);
+  
+  // Patient Admission Form state
+  const [showPatientAdmissionForm, setShowPatientAdmissionForm] = useState(false);
+  const [selectedPatientForAdmissionForm, setSelectedPatientForAdmissionForm] = useState<PatientWithRelations | null>(null);
+  const [selectedBedForAdmissionForm, setSelectedBedForAdmissionForm] = useState<BedData | null>(null);
   
   // Surgical Record expansion state
   const [expandedSurgicalRecordBed, setExpandedSurgicalRecordBed] = useState<string | null>(null);
@@ -411,7 +427,9 @@ const IPDBedManagement: React.FC = () => {
       try {
         const parsedBeds = JSON.parse(savedBeds);
         console.log('📋 Loading saved bed data from localStorage:', parsedBeds.length, 'beds');
+        
         setBeds(parsedBeds);
+        console.log('✅ Bed data loaded successfully');
       } catch (error) {
         console.error('❌ Failed to parse saved bed data:', error);
         initializeBeds();
@@ -439,18 +457,20 @@ const IPDBedManagement: React.FC = () => {
     const initialBeds: BedData[] = [];
     for (let i = 1; i <= 40; i++) {
       initialBeds.push({
-        id: `bed-${i}`,
+        id: `bed-${i}`, // Simple string ID format
         number: i,
         status: 'vacant',
         tatStatus: 'idle',
         tatRemainingSeconds: 30 * 60, // 30 minutes
-        consultantNotes: [],
         consentFormSubmitted: false,
         clinicalRecordSubmitted: false,
-        progressSheetSubmitted: false
+        progressSheetSubmitted: false,
+        physiotherapyNotesSubmitted: false,
+        bloodTransfusionSubmitted: false
       });
     }
     setBeds(initialBeds);
+    console.log('🏥 Initialized beds with simple string IDs:', initialBeds.slice(0, 3));
   };
 
   const filterBeds = () => {
@@ -486,11 +506,28 @@ const IPDBedManagement: React.FC = () => {
 
   const handleAdmitClick = (bedId: string) => {
     setSelectedBedForAdmission(bedId);
+    // Set default date to today
+    const today = new Date().toISOString().split('T')[0];
+    setCustomAdmissionDate(today);
+    setUseCustomDate(false);
     setShowPatientSelection(true);
   };
 
   const handlePatientSelection = async (patient: PatientWithRelations) => {
     if (!selectedBedForAdmission) return;
+
+    // Debug logging
+    console.log('🔍 Admission validation:');
+    console.log('- useCustomDate:', useCustomDate);
+    console.log('- customAdmissionDate:', customAdmissionDate);
+    console.log('- selectedBedForAdmission:', selectedBedForAdmission);
+
+    // Validate custom date if selected
+    if (useCustomDate && (!customAdmissionDate || !customAdmissionDate.trim())) {
+      console.error('❌ Custom date validation failed');
+      toast.error('Please select a custom admission date or use today\'s date');
+      return;
+    }
 
     try {
       // Get the bed number for the selected bed
@@ -501,10 +538,70 @@ const IPDBedManagement: React.FC = () => {
       const ipdNumber = getNextIPDNumber();
       console.log(`🏥 Assigned IPD Number: ${ipdNumber} to patient ${patient.patient_id} in bed ${selectedBed.number}`);
       
+      // Create actual admission record in database
+      console.log('🏥 Creating admission record in database...');
+      
+      // Use custom date if provided, otherwise use current date
+      let admissionDateToUse;
+      if (useCustomDate && customAdmissionDate && customAdmissionDate.trim()) {
+        try {
+          // Parse the date and set to start of day in local timezone
+          const customDate = new Date(customAdmissionDate + 'T00:00:00');
+          admissionDateToUse = customDate.toISOString();
+        } catch (error) {
+          console.error('❌ Invalid custom date format:', customAdmissionDate, error);
+          toast.error('Invalid date format. Using today\'s date instead.');
+          admissionDateToUse = new Date().toISOString();
+        }
+      } else {
+        admissionDateToUse = new Date().toISOString();
+      }
+      
+      console.log('📅 Using admission date:', admissionDateToUse);
+      
+      // Validate required fields before creating admission
+      if (!patient.id || !selectedBed.id || !HOSPITAL_ID) {
+        throw new Error('Missing required fields for admission: patient_id, bed_id, or hospital_id');
+      }
+      
+      console.log('🔍 Admission data validation:');
+      console.log('- Selected bed:', selectedBed);
+      console.log('- Selected bed ID:', selectedBed.id);
+      console.log('- Selected bed number:', selectedBed.number);
+      console.log('- Patient ID (will be used as bed_id):', patient.id);
+      console.log('- Hospital ID:', HOSPITAL_ID);
+      
+      const admissionData = {
+        patient_id: patient.id,
+        // bed_id removed - it requires a valid bed record in beds table
+        bed_number: selectedBed.number, // Add bed number field
+        room_type: 'GENERAL', // Add room type field (GENERAL, PRIVATE, ICU, etc.)
+        department: 'GENERAL', // Add department field
+        admission_date: admissionDateToUse,
+        status: 'ADMITTED',
+        hospital_id: HOSPITAL_ID
+        // Removed fields that don't exist: admission_reason, treating_doctor, ipd_number, bed_id
+      };
+      
+      console.log('📋 Admission data being inserted:', JSON.stringify(admissionData, null, 2));
+
+      // Insert admission record
+      let admissionId = null;
+      try {
+        const admission = await HospitalService.createAdmission(admissionData);
+        console.log('✅ Admission record created successfully');
+        admissionId = admission?.id;
+      } catch (admissionError: any) {
+        console.warn('⚠️ Could not create admission record in database:', admissionError);
+        console.warn('⚠️ Continuing with bed assignment anyway...');
+        // Continue with the bed assignment even if admission record fails
+        // This allows the system to work even if the database schema is incomplete
+      }
+      
       // Update IPD statistics
       setIPDStats(getIPDStats());
       
-      // Update bed with patient data directly
+      // Update bed with patient data and admission ID
       setBeds(prevBeds => {
         const updatedBeds = prevBeds.map(bed => {
           if (bed.id === selectedBedForAdmission) {
@@ -512,7 +609,8 @@ const IPDBedManagement: React.FC = () => {
               ...bed,
               status: 'occupied' as const,
               patient: patient,
-              admissionDate: new Date().toISOString(),
+              admissionDate: admissionDateToUse,
+              admissionId: admissionId || patient.id, // Use admission ID if created, otherwise patient ID
               ipdNumber: ipdNumber, // Store the generated IPD number
               tatStatus: 'idle' as const,
               tatRemainingSeconds: 30 * 60, // Reset to 30 minutes
@@ -520,6 +618,7 @@ const IPDBedManagement: React.FC = () => {
             };
             console.log(`💾 Updated bed data:`, updatedBed);
             console.log(`💾 IPD Number in updated bed: ${updatedBed.ipdNumber}`);
+            console.log(`💾 Admission ID in updated bed: ${updatedBed.admissionId}`);
             
             // Also store in localStorage for persistence using utility
             storeIPDNumberForBed(bed.id, ipdNumber);
@@ -552,9 +651,30 @@ const IPDBedManagement: React.FC = () => {
       setSelectedBedForIPDConsent(selectedBed);
       setShowIPDConsentForm(true);
       setSelectedBedForAdmission(null);
-    } catch (error) {
-      toast.error('Failed to admit patient');
-      console.error(error);
+    } catch (error: any) {
+      console.error('Failed to admit patient:', error);
+      
+      // Show detailed error message
+      let errorMessage = 'Failed to admit patient. ';
+      
+      if (error?.message) {
+        errorMessage += error.message;
+      } else if (error?.code === '23502') {
+        errorMessage += 'Missing required field in database.';
+      } else {
+        errorMessage += 'Please check console for details.';
+      }
+      
+      toast.error(errorMessage);
+      
+      // Also log the full error details
+      console.error('Full error details:', {
+        error,
+        patient,
+        selectedBed,
+        admissionDateToUse,
+        ipdNumber
+      });
     }
   };
 
@@ -571,6 +691,14 @@ const IPDBedManagement: React.FC = () => {
       setSelectedPatientForTat(bed.patient);
       setSelectedBedForTat(bed);
       setShowTatForm(true);
+    }
+  };
+
+  const handleShowPatientAdmissionForm = (bed: BedData) => {
+    if (bed.patient) {
+      setSelectedPatientForAdmissionForm(bed.patient);
+      setSelectedBedForAdmissionForm(bed);
+      setShowPatientAdmissionForm(true);
     }
   };
 
@@ -620,7 +748,7 @@ const IPDBedManagement: React.FC = () => {
     setShowTatForm(false);
     setSelectedPatientForTat(null);
     setSelectedBedForTat(null);
-    toast.success('TAT Form submitted successfully');
+    toast.success('Initial Nursing Assessment submitted successfully');
   };
 
   const handlePACRecordSubmit = (pacData: any) => {
@@ -719,6 +847,100 @@ const IPDBedManagement: React.FC = () => {
     toast.success('Surgical Safety Checklist saved successfully!');
   };
 
+  const handleAnaesthesiaNotesSubmit = (anaesthesiaData: any) => {
+    if (!selectedBedForAnaesthesiaNotes) return;
+
+    // Save Anaesthesia Notes data to the bed
+    setBeds(prevBeds =>
+      prevBeds.map(bed => {
+        if (bed.id === selectedBedForAnaesthesiaNotes.id) {
+          return {
+            ...bed,
+            anaesthesiaNotesData: anaesthesiaData,
+            anaesthesiaNotesSubmitted: true
+          };
+        }
+        return bed;
+      })
+    );
+
+    // Close the form
+    setShowAnaesthesiaNotes(false);
+    setSelectedPatientForAnaesthesiaNotes(null);
+    setSelectedBedForAnaesthesiaNotes(null);
+    toast.success('Anaesthesia Notes saved successfully!');
+  };
+
+  const handleIntraOperativeNotesSubmit = (intraOperativeData: any) => {
+    if (!selectedBedForIntraOperativeNotes) return;
+
+    // Save Intra Operative Notes data to the bed
+    setBeds(prevBeds =>
+      prevBeds.map(bed => {
+        if (bed.id === selectedBedForIntraOperativeNotes.id) {
+          return {
+            ...bed,
+            intraOperativeNotesData: intraOperativeData,
+            intraOperativeNotesSubmitted: true
+          };
+        }
+        return bed;
+      })
+    );
+
+    // Close the form
+    setShowIntraOperativeNotes(false);
+    setSelectedPatientForIntraOperativeNotes(null);
+    setSelectedBedForIntraOperativeNotes(null);
+    toast.success('Intra Operative Notes saved successfully!');
+  };
+
+  const handlePostOperativeOrdersSubmit = (postOperativeData: any) => {
+    if (!selectedBedForPostOperativeOrders) return;
+
+    // Save Post Operative Orders data to the bed
+    setBeds(prevBeds =>
+      prevBeds.map(bed => {
+        if (bed.id === selectedBedForPostOperativeOrders.id) {
+          return {
+            ...bed,
+            postOperativeOrdersData: postOperativeData,
+            postOperativeOrdersSubmitted: true
+          };
+        }
+        return bed;
+      })
+    );
+
+    // Close the form
+    setShowPostOperativeOrders(false);
+    setSelectedPatientForPostOperativeOrders(null);
+    setSelectedBedForPostOperativeOrders(null);
+    toast.success('Post Operative Orders saved successfully!');
+  };
+
+  const handlePhysiotherapyNotesSubmit = (physiotherapyData: any) => {
+    if (!selectedBedForPhysiotherapyNotes) return;
+    // Save Physiotherapy Notes data to the bed
+    setBeds(prevBeds =>
+      prevBeds.map(bed => {
+        if (bed.id === selectedBedForPhysiotherapyNotes.id) {
+          return {
+            ...bed,
+            physiotherapyNotesData: physiotherapyData,
+            physiotherapyNotesSubmitted: true
+          };
+        }
+        return bed;
+      })
+    );
+    // Close the form
+    setShowPhysiotherapyNotes(false);
+    setSelectedPatientForPhysiotherapyNotes(null);
+    setSelectedBedForPhysiotherapyNotes(null);
+    toast.success('Physiotherapy Notes saved successfully!');
+  };
+
   const handleShowClinicalRecord = (bed: BedData) => {
     if (bed.patient) {
       setSelectedPatientForClinicalRecord(bed.patient);
@@ -772,6 +994,67 @@ const IPDBedManagement: React.FC = () => {
       setSelectedPatientForSurgicalSafety(bed.patient);
       setSelectedBedForSurgicalSafety(bed);
       setShowSurgicalSafety(true);
+    }
+  };
+
+  const handleShowAnaesthesiaNotes = (bed: BedData) => {
+    if (bed.patient) {
+      setSelectedPatientForAnaesthesiaNotes(bed.patient);
+      setSelectedBedForAnaesthesiaNotes(bed);
+      setShowAnaesthesiaNotes(true);
+    }
+  };
+
+  const handleShowIntraOperativeNotes = (bed: BedData) => {
+    if (bed.patient) {
+      setSelectedPatientForIntraOperativeNotes(bed.patient);
+      setSelectedBedForIntraOperativeNotes(bed);
+      setShowIntraOperativeNotes(true);
+    }
+  };
+
+  const handleShowPostOperativeOrders = (bed: BedData) => {
+    if (bed.patient) {
+      setSelectedPatientForPostOperativeOrders(bed.patient);
+      setSelectedBedForPostOperativeOrders(bed);
+      setShowPostOperativeOrders(true);
+    }
+  };
+
+  const handleShowPhysiotherapyNotes = (bed: BedData) => {
+    if (bed.patient) {
+      setSelectedPatientForPhysiotherapyNotes(bed.patient);
+      setSelectedBedForPhysiotherapyNotes(bed);
+      setShowPhysiotherapyNotes(true);
+    }
+  };
+
+  const handleBloodTransfusionSubmit = (bloodTransfusionData: any) => {
+    if (!selectedBedForBloodTransfusion) return;
+    // Save Blood Transfusion Monitoring data to the bed
+    setBeds(prevBeds =>
+      prevBeds.map(bed => {
+        if (bed.id === selectedBedForBloodTransfusion.id) {
+          return {
+            ...bed,
+            bloodTransfusionData: bloodTransfusionData,
+            bloodTransfusionSubmitted: true
+          };
+        }
+        return bed;
+      })
+    );
+    // Close the form
+    setShowBloodTransfusion(false);
+    setSelectedPatientForBloodTransfusion(null);
+    setSelectedBedForBloodTransfusion(null);
+  };
+
+  const handleShowBloodTransfusion = (bed: BedData) => {
+    if (bed.patient) {
+      setSelectedPatientForBloodTransfusion(bed.patient);
+      setSelectedBedForBloodTransfusion(bed);
+      setShowBloodTransfusion(true);
     }
   };
 
@@ -858,7 +1141,7 @@ const IPDBedManagement: React.FC = () => {
     setSelectedPatientForClinicalRecord(null);
     setSelectedBedForClinicalRecord(null);
     
-    toast.success('Clinical record submitted and saved successfully');
+    toast.success('Initial RMO Assessment submitted and saved successfully');
   };
 
   const handleProgressSheetSubmit = (progressData: any) => {
@@ -1092,63 +1375,44 @@ const IPDBedManagement: React.FC = () => {
   };
 
 
-  const handleShowNotes = (bed: BedData) => {
-    setSelectedBedForNotes(bed);
-    setNoteType('consultant');
-    setShowNotesModal(true);
-  };
 
-  const handleAddNote = (note: string) => {
-    if (!selectedBedForNotes) return;
-
-    const newNote = {
-      id: Date.now().toString(),
-      note,
-      addedBy: 'Current User', // In a real app, this would come from the logged-in user
-      timestamp: new Date().toISOString()
-    };
-
-    setBeds(prevBeds =>
-      prevBeds.map(bed => {
-        if (bed.id === selectedBedForNotes.id) {
-          return {
-            ...bed,
-            consultantNotes: [...(bed.consultantNotes || []), newNote]
-          };
-        }
-        return bed;
-      })
-    );
-
-    // Update the selected bed for notes modal
-    setSelectedBedForNotes(prev => {
-      if (!prev) return null;
-      return {
-        ...prev,
-        consultantNotes: [...(prev.consultantNotes || []), newNote]
-      };
-    });
-
-    toast.success('Consultant note added successfully');
-  };
-
-  const handleDischarge = async (bedId: string) => {
+  const handleDischarge = (bedId: string) => {
     const bed = beds.find(b => b.id === bedId);
     if (!bed || !bed.patient) return;
 
-    try {
-      // Update patient's IPD status (if columns exist)
-      try {
-        await HospitalService.updatePatient(bed.patient.id, {
-          ipd_status: 'OPD',
-          ipd_bed_number: null
-        });
-      } catch (updateError) {
-        console.warn('⚠️ Patient IPD status update failed (columns may not exist):', updateError);
-        // Continue with discharge even if IPD status update fails
-      }
+    // Create admission object using the real admission ID stored in bed
+    const admissionId = bed.admissionId || bed.patient.id; // Fallback to patient ID if no admission ID
+    console.log('🔍 Using admission ID for discharge:', admissionId);
+    
+    const admissionForDischarge: PatientAdmissionWithRelations = {
+      id: admissionId,
+      patient_id: bed.patient.id,
+      bed_id: bedId,
+      admission_date: bed.admissionDate || new Date().toISOString(),
+      status: 'ADMITTED' as const,
+      hospital_id: HOSPITAL_ID,
+      patient: bed.patient,
+      bed: {
+        id: bedId,
+        bed_number: bed.number.toString(),
+        status: 'OCCUPIED' as const,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        hospital_id: HOSPITAL_ID
+      },
+      created_at: bed.admissionDate || new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
 
-      // Update bed status
+    setSelectedAdmissionForDischarge(admissionForDischarge);
+    setShowDischargeModal(true);
+  };
+
+  const handleDischargeSuccess = () => {
+    // Refresh the beds data after successful discharge
+    const bedId = selectedAdmissionForDischarge?.bed_id;
+    if (bedId) {
+      // Update bed status to vacant
       setBeds(prevBeds => 
         prevBeds.map(b => {
           if (b.id === bedId) {
@@ -1160,7 +1424,6 @@ const IPDBedManagement: React.FC = () => {
               tatStatus: 'idle' as const,
               tatStartTime: undefined,
               tatRemainingSeconds: 30 * 60,
-              consultantNotes: [],
               consentFormSubmitted: false,
               clinicalRecordSubmitted: false,
               progressSheetSubmitted: false,
@@ -1176,12 +1439,11 @@ const IPDBedManagement: React.FC = () => {
           return b;
         })
       );
-
-      toast.success(`Patient ${bed.patient.first_name} ${bed.patient.last_name} discharged successfully`);
-    } catch (error) {
-      toast.error('Failed to discharge patient');
-      console.error(error);
     }
+    
+    // Close the modal
+    setShowDischargeModal(false);
+    setSelectedAdmissionForDischarge(null);
   };
 
   const statistics = getStatistics();
@@ -1369,19 +1631,89 @@ const IPDBedManagement: React.FC = () => {
                   </div>
                   {bed.admissionDate && (
                     <div className="text-xs text-gray-500">
-                      Admitted: {new Date(bed.admissionDate).toLocaleDateString()}
+                      Admitted: {new Date(bed.admissionDate).toLocaleDateString('en-IN')}
                     </div>
                   )}
+                  {/* Admission History Section - Above TAT Timer */}
+                  <div className="mt-3 mb-2 p-2 bg-gradient-to-r from-cyan-50 to-blue-50 rounded-lg border border-cyan-200">
+                    <div className="flex items-center justify-center mb-2">
+                      <span className="text-xs font-medium text-cyan-700">📚 ADMISSION HISTORY</span>
+                    </div>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => handleToggleAdmissionHistory(bed.id)}
+                        className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
+                          bed.consentFormSubmitted
+                            ? "bg-green-500 hover:bg-green-600" 
+                            : "bg-cyan-500 hover:bg-cyan-600"
+                        }`}
+                        disabled={false}
+                        title="View admission history"
+                      >
+                        <span>{bed.consentFormSubmitted ? "📚✅" : "📚"}</span>
+                        <span>View History</span>
+                        <span className={`ml-1 transition-transform ${expandedAdmissionHistoryBed === bed.id ? "rotate-90" : ""}`}>
+                          ▶
+                        </span>
+                        {bed.consentFormSubmitted && (
+                          <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center ml-1">
+                            ✓
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                    
+                    {/* Expanded Admission History Options */}
+                    {expandedAdmissionHistoryBed === bed.id && (
+                      <div className="mt-2 bg-white bg-opacity-80 p-2 rounded space-y-1">
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => handleShowConsentForm(bed)}
+                            className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
+                              bed.consentFormSubmitted 
+                                ? "bg-orange-500 hover:bg-orange-600" 
+                                : "bg-orange-400 hover:bg-orange-500"
+                            }`}
+                            disabled={false}
+                            title="Access consent form"
+                          >
+                            <span>{bed.consentFormSubmitted ? "✅" : "📋"}</span>
+                            <span>IPD Consent Form</span>
+                            
+                            {bed.consentFormSubmitted && (
+                              <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center">
+                                ✓
+                              </span>
+                            )}
+                          </button>
+                        </div>
+                        
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => handleShowPatientAdmissionForm(bed)}
+                            className="flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 bg-purple-500 hover:bg-purple-600 font-medium border-2 border-purple-300"
+                            disabled={false}
+                            title="Access patient admission form"
+                          >
+                            <span>📝</span>
+                            <span>Patient Admission Form</span>
+                            <span>🏥</span>
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
                   
                   {/* TAT Section */}
-                  <div className="mt-3 p-2 bg-gray-50 rounded-lg">
+                  <div className="mt-3 p-2 bg-gradient-to-r from-blue-50 to-purple-50 rounded-lg border border-blue-200">
                     <div className="flex items-center justify-center mb-2">
-                      <Clock className="w-3 h-3 text-gray-500 mr-1" />
-                      <span className="text-xs font-medium text-gray-600">TAT</span>
+                      <Clock className="w-3 h-3 text-blue-500 mr-1" />
+                      <span className="text-xs font-medium text-blue-700">TAT TIMER</span>
                     </div>
                     
                     {/* TAT Timer Display */}
-                    <div className={`text-lg font-mono font-bold mb-2 ${
+                    <div className={`text-lg font-mono font-bold mb-2 text-center ${
                       bed.tatStatus === 'running' 
                         ? bed.tatRemainingSeconds && bed.tatRemainingSeconds < 300 
                           ? 'text-red-600' 
@@ -1396,7 +1728,7 @@ const IPDBedManagement: React.FC = () => {
                     </div>
                     
                     {/* TAT Status Indicator */}
-                    <div className={`text-xs mb-2 font-medium ${
+                    <div className={`text-xs mb-2 font-medium text-center ${
                       bed.tatStatus === 'running' ? 'text-blue-600' :
                       bed.tatStatus === 'expired' ? 'text-red-600' :
                       bed.tatStatus === 'completed' ? 'text-green-600' :
@@ -1409,14 +1741,14 @@ const IPDBedManagement: React.FC = () => {
                     </div>
                     
                     {/* TAT Controls */}
-                    <div className="flex gap-1">
+                    <div className="flex gap-1 mb-3">
                       {bed.tatStatus === 'idle' && (
                         <button
                           onClick={() => startTAT(bed.id)}
                           className="flex-1 bg-blue-500 text-white px-2 py-1 rounded text-xs hover:bg-blue-600 flex items-center justify-center"
                         >
                           <Play className="w-3 h-3 mr-1" />
-                          Start
+                          Start TAT
                         </button>
                       )}
                       
@@ -1426,7 +1758,7 @@ const IPDBedManagement: React.FC = () => {
                           className="flex-1 bg-green-500 text-white px-2 py-1 rounded text-xs hover:bg-green-600 flex items-center justify-center"
                         >
                           <Square className="w-3 h-3 mr-1" />
-                          Complete
+                          Complete TAT
                         </button>
                       )}
                       
@@ -1436,24 +1768,86 @@ const IPDBedManagement: React.FC = () => {
                           className="flex-1 bg-gray-500 text-white px-2 py-1 rounded text-xs hover:bg-gray-600 flex items-center justify-center"
                         >
                           <Clock className="w-3 h-3 mr-1" />
-                          Reset
+                          Reset TAT
                         </button>
                       )}
                     </div>
                     
-                    {/* TAT Form Button */}
-                    <div className="mt-2">
-                      <button
-                        onClick={() => handleShowTatForm(bed)}
-                        className={`w-full text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
-                          bed.tatFormSubmitted 
-                            ? 'bg-green-500 hover:bg-green-600' 
-                            : 'bg-blue-500 hover:bg-blue-600'
-                        }`}
-                      >
-                        <span>{bed.tatFormSubmitted ? '✅' : '📋'}</span>
-                        <span>TAT Form</span>
-                      </button>
+                  {/* NEW: Admission History Section - Above TAT Timer */}
+                  <div className="mt-3 mb-2 p-2 bg-gradient-to-r from-cyan-50 to-blue-50 rounded-lg border border-cyan-200">
+                    <div className="flex items-center justify-center mb-2">
+                        <button
+                          onClick={() => handleToggleAdmissionHistory(bed.id)}
+                          className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
+                            bed.consentFormSubmitted && bed.clinicalRecordSubmitted && bed.tatFormSubmitted
+                              ? 'bg-green-500 hover:bg-green-600' 
+                              : 'bg-cyan-500 hover:bg-cyan-600'
+                          }`}
+                          disabled={bed.tatStatus === 'idle'}
+                          title={bed.tatStatus === 'idle' ? 'Start TAT timer first to access admission history' : ''}
+                        >
+                          <span>{bed.consentFormSubmitted && bed.clinicalRecordSubmitted && bed.tatFormSubmitted ? '📚✅' : '📚'}</span>
+                          <span>TAT Forms</span>
+                          <span className={`ml-1 transition-transform ${expandedAdmissionHistoryBed === bed.id ? 'rotate-90' : ''}`}>
+                            ▶
+                          </span>
+                          {bed.consentFormSubmitted && bed.clinicalRecordSubmitted && bed.tatFormSubmitted && (
+                            <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center ml-1">
+                              ✓
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                      
+                      {/* Expanded Admission History Options - Now includes Initial Nursing Assessment */}
+                      {expandedAdmissionHistoryBed === bed.id && (
+                        <div className="mt-2 bg-white bg-opacity-80 p-2 rounded space-y-1">
+                          {/* Initial Nursing Assessment - Now inside Admission History */}
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleShowTatForm(bed)}
+                              className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
+                                bed.tatFormSubmitted 
+                                  ? 'bg-green-500 hover:bg-green-600' 
+                                  : 'bg-blue-500 hover:bg-blue-600'
+                              }`}
+                              disabled={bed.tatStatus === 'idle' || bed.tatStatus === 'expired'}
+                              title={bed.tatStatus === 'idle' ? 'Start TAT timer first' : bed.tatStatus === 'expired' ? 'TAT timer expired - reset to continue' : ''}
+                            >
+                              <span>{bed.tatFormSubmitted ? '✅' : '📋'}</span>
+                              <span>Initial Nursing Assessment</span>
+                              {bed.tatStatus === 'expired' && <span className="text-red-200 ml-1">⚠️</span>}
+                              {bed.tatFormSubmitted && (
+                                <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center">
+                                  ✓
+                                </span>
+                              )}
+                            </button>
+                          </div>
+                          
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleShowClinicalRecord(bed)}
+                              className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
+                                bed.clinicalRecordSubmitted 
+                                  ? 'bg-blue-500 hover:bg-blue-600' 
+                                  : 'bg-indigo-500 hover:bg-indigo-600'
+                              }`}
+                              disabled={bed.tatStatus === 'idle' || bed.tatStatus === 'expired'}
+                              title={bed.tatStatus === 'idle' ? 'Start TAT timer first' : bed.tatStatus === 'expired' ? 'TAT timer expired - reset to continue' : ''}
+                            >
+                              <span>{bed.clinicalRecordSubmitted ? '📋✅' : '📋'}</span>
+                              <span>Initial RMO Assessment</span>
+                              {bed.tatStatus === 'expired' && <span className="text-red-200 ml-1">⚠️</span>}
+                              {bed.clinicalRecordSubmitted && (
+                                <span className="bg-white text-blue-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center">
+                                  ✓
+                                </span>
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -1463,82 +1857,64 @@ const IPDBedManagement: React.FC = () => {
             {/* Notes and Consent Buttons - Only show for occupied beds */}
             {bed.status === 'occupied' && (
               <div className="mb-3 space-y-3">
-                {/* Notes Section */}
-                <div className="space-y-2">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleShowNotes(bed)}
-                      className="flex-1 bg-purple-500 text-white px-2 py-1 rounded text-xs hover:bg-purple-600 flex items-center justify-center gap-1"
-                    >
-                      <span>👨‍⚕️</span>
-                      <span>Consultant Notes</span>
-                      {bed.consultantNotes && bed.consultantNotes.length > 0 && (
-                        <span className="bg-white text-purple-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center">
-                          {bed.consultantNotes.length}
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                </div>
 
-                {/* Admission History Section */}
+
+                {/* Consultation Orders Section */}
                 <div className="border-t border-gray-200 pt-2">
                   <div className="flex gap-2">
                     <button
-                      onClick={() => handleToggleAdmissionHistory(bed.id)}
+                      onClick={() => handleToggleConsultationOrders(bed.id)}
                       className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
-                        bed.consentFormSubmitted && bed.clinicalRecordSubmitted
-                          ? 'bg-blue-500 hover:bg-blue-600' 
-                          : 'bg-cyan-500 hover:bg-cyan-600'
+                        bed.progressSheetSubmitted
+                          ? 'bg-green-500 hover:bg-green-600' 
+                          : 'bg-purple-500 hover:bg-purple-600'
                       }`}
                     >
-                      <span>{bed.consentFormSubmitted && bed.clinicalRecordSubmitted ? '📚✅' : '📚'}</span>
-                      <span>Admission History</span>
-                      <span className={`ml-1 transition-transform ${expandedAdmissionHistoryBed === bed.id ? 'rotate-90' : ''}`}>
+                      <span>{bed.progressSheetSubmitted ? '👨‍⚕️✅' : '👨‍⚕️'}</span>
+                      <span>Consultation Orders</span>
+                      <span className={`ml-1 transition-transform ${expandedConsultationOrdersBed === bed.id ? 'rotate-90' : ''}`}>
                         ▶
                       </span>
-                      {bed.consentFormSubmitted && bed.clinicalRecordSubmitted && (
-                        <span className="bg-white text-blue-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center ml-1">
+                      {bed.progressSheetSubmitted && (
+                        <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center ml-1">
                           ✓
                         </span>
                       )}
                     </button>
                   </div>
                   
-                  {/* Expanded Admission History Options */}
-                  {expandedAdmissionHistoryBed === bed.id && (
+                  {/* Expanded Consultation Orders Options */}
+                  {expandedConsultationOrdersBed === bed.id && (
                     <div className="mt-2 bg-gray-50 p-2 rounded space-y-1">
                       <div className="flex gap-2">
                         <button
-                          onClick={() => handleShowConsentForm(bed)}
+                          onClick={() => handleShowProgressSheet(bed)}
                           className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
-                            bed.consentFormSubmitted 
+                            bed.progressSheetSubmitted 
                               ? 'bg-green-500 hover:bg-green-600' 
                               : 'bg-orange-500 hover:bg-orange-600'
                           }`}
                         >
-                          <span>{bed.consentFormSubmitted ? '✅' : '📋'}</span>
-                          <span>Consent Form</span>
-                          {bed.consentFormSubmitted && (
+                          <span>{bed.progressSheetSubmitted ? '📊✅' : '📊'}</span>
+                          <span>Progress Sheet</span>
+                          {bed.progressSheetSubmitted && (
                             <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center">
                               ✓
                             </span>
                           )}
                         </button>
-                      </div>
-                      <div className="flex gap-2">
                         <button
-                          onClick={() => handleShowClinicalRecord(bed)}
+                          onClick={() => handleShowPhysiotherapyNotes(bed)}
                           className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
-                            bed.clinicalRecordSubmitted 
-                              ? 'bg-blue-500 hover:bg-blue-600' 
+                            bed.physiotherapyNotesSubmitted 
+                              ? 'bg-green-500 hover:bg-green-600' 
                               : 'bg-indigo-500 hover:bg-indigo-600'
                           }`}
                         >
-                          <span>{bed.clinicalRecordSubmitted ? '📋✅' : '📋'}</span>
-                          <span>Clinical Record</span>
-                          {bed.clinicalRecordSubmitted && (
-                            <span className="bg-white text-blue-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center">
+                          <span>{bed.physiotherapyNotesSubmitted ? '🏃✅' : '🏃'}</span>
+                          <span>Physiotherapy</span>
+                          {bed.physiotherapyNotesSubmitted && (
+                            <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center">
                               ✓
                             </span>
                           )}
@@ -1613,6 +1989,25 @@ const IPDBedManagement: React.FC = () => {
                           <span>📝</span>
                           <span>Nurses Notes</span>
                         </button>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleShowBloodTransfusion(bed)}
+                          className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
+                            bed.bloodTransfusionSubmitted 
+                              ? 'bg-green-500 hover:bg-green-600' 
+                              : 'bg-purple-500 hover:bg-purple-600'
+                          }`}
+                        >
+                          <span>{bed.bloodTransfusionSubmitted ? '🩸✅' : '🩸'}</span>
+                          <span>Blood Transfusion</span>
+                          {bed.bloodTransfusionSubmitted && (
+                            <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center ml-1">
+                              ✓
+                            </span>
+                          )}
+                        </button>
+                        {/* Add more buttons here if needed */}
                       </div>
                     </div>
                   )}
@@ -1717,49 +2112,54 @@ const IPDBedManagement: React.FC = () => {
                           )}
                         </button>
                       </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Consultation Orders Section */}
-                <div className="border-t border-gray-200 pt-2">
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => handleToggleConsultationOrders(bed.id)}
-                      className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
-                        bed.progressSheetSubmitted
-                          ? 'bg-green-500 hover:bg-green-600' 
-                          : 'bg-purple-500 hover:bg-purple-600'
-                      }`}
-                    >
-                      <span>{bed.progressSheetSubmitted ? '👨‍⚕️✅' : '👨‍⚕️'}</span>
-                      <span>Consultation Orders</span>
-                      <span className={`ml-1 transition-transform ${expandedConsultationOrdersBed === bed.id ? 'rotate-90' : ''}`}>
-                        ▶
-                      </span>
-                      {bed.progressSheetSubmitted && (
-                        <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center ml-1">
-                          ✓
-                        </span>
-                      )}
-                    </button>
-                  </div>
-                  
-                  {/* Expanded Consultation Orders Options */}
-                  {expandedConsultationOrdersBed === bed.id && (
-                    <div className="mt-2 bg-gray-50 p-2 rounded space-y-1">
                       <div className="flex gap-2">
                         <button
-                          onClick={() => handleShowProgressSheet(bed)}
+                          onClick={() => handleShowAnaesthesiaNotes(bed)}
                           className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
-                            bed.progressSheetSubmitted 
+                            bed.anaesthesiaNotesSubmitted 
                               ? 'bg-green-500 hover:bg-green-600' 
-                              : 'bg-orange-500 hover:bg-orange-600'
+                              : 'bg-teal-500 hover:bg-teal-600'
                           }`}
                         >
-                          <span>{bed.progressSheetSubmitted ? '📊✅' : '📊'}</span>
-                          <span>Progress Sheet</span>
-                          {bed.progressSheetSubmitted && (
+                          <span>{bed.anaesthesiaNotesSubmitted ? '💊✅' : '💊'}</span>
+                          <span>Anaesthesia Notes</span>
+                          {bed.anaesthesiaNotesSubmitted && (
+                            <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center">
+                              ✓
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleShowIntraOperativeNotes(bed)}
+                          className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
+                            bed.intraOperativeNotesSubmitted 
+                              ? 'bg-green-500 hover:bg-green-600' 
+                              : 'bg-blue-500 hover:bg-blue-600'
+                          }`}
+                        >
+                          <span>{bed.intraOperativeNotesSubmitted ? '🏥✅' : '🏥'}</span>
+                          <span>OT Notes</span>
+                          {bed.intraOperativeNotesSubmitted && (
+                            <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center">
+                              ✓
+                            </span>
+                          )}
+                        </button>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleShowPostOperativeOrders(bed)}
+                          className={`flex-1 text-white px-2 py-1 rounded text-xs flex items-center justify-center gap-1 ${
+                            bed.postOperativeOrdersSubmitted 
+                              ? 'bg-green-500 hover:bg-green-600' 
+                              : 'bg-cyan-500 hover:bg-cyan-600'
+                          }`}
+                        >
+                          <span>{bed.postOperativeOrdersSubmitted ? '📋✅' : '📋'}</span>
+                          <span>Post-Op Orders</span>
+                          {bed.postOperativeOrdersSubmitted && (
                             <span className="bg-white text-green-600 rounded-full text-xs px-1 min-w-[16px] h-4 flex items-center justify-center">
                               ✓
                             </span>
@@ -1818,6 +2218,10 @@ const IPDBedManagement: React.FC = () => {
           setSelectedBedForAdmission(null);
         }}
         onSelectPatient={handlePatientSelection}
+        customAdmissionDate={customAdmissionDate}
+        setCustomAdmissionDate={setCustomAdmissionDate}
+        useCustomDate={useCustomDate}
+        setUseCustomDate={setUseCustomDate}
       />
 
       {/* Procedure Consent Form Modal */}
@@ -1833,17 +2237,6 @@ const IPDBedManagement: React.FC = () => {
         />
       )}
 
-      {/* Notes Modal */}
-      <NotesModal
-        isOpen={showNotesModal}
-        onClose={() => {
-          setShowNotesModal(false);
-          setSelectedBedForNotes(null);
-        }}
-        bedData={selectedBedForNotes}
-        noteType={noteType}
-        onAddNote={handleAddNote}
-      />
 
       {/* IPD Consent Form Modal */}
       {showIPDConsentForm && selectedPatientForIPDConsent && (
@@ -1856,11 +2249,12 @@ const IPDBedManagement: React.FC = () => {
           patient={selectedPatientForIPDConsent}
           bedNumber={selectedBedForIPDConsent?.number || 0}
           ipdNumber={selectedBedForIPDConsent?.ipdNumber}
+          savedData={selectedBedForIPDConsent?.consentFormData}
           onSubmit={handleIPDConsentSubmit}
         />
       )}
 
-      {/* Clinical Record Form Modal */}
+      {/* Initial RMO Assessment Form Modal */}
       {showClinicalRecordForm && selectedPatientForClinicalRecord && selectedBedForClinicalRecord && (
         <ClinicalRecordForm
           isOpen={showClinicalRecordForm}
@@ -1872,6 +2266,7 @@ const IPDBedManagement: React.FC = () => {
           patient={selectedPatientForClinicalRecord}
           bedNumber={selectedBedForClinicalRecord.number}
           ipdNumber={selectedBedForClinicalRecord?.ipdNumber}
+          savedData={selectedBedForClinicalRecord?.clinicalRecordData}
           onSubmit={handleClinicalRecordSubmit}
         />
       )}
@@ -1887,6 +2282,7 @@ const IPDBedManagement: React.FC = () => {
           }}
           patient={selectedPatientForProgressSheet}
           bedNumber={selectedBedForProgressSheet.number}
+          savedData={selectedBedForProgressSheet?.progressSheetData}
           onSubmit={handleProgressSheetSubmit}
         />
       )}
@@ -1904,6 +2300,7 @@ const IPDBedManagement: React.FC = () => {
           patient={selectedPatientForNursing}
           bedNumber={selectedBedForNursing.number}
           ipdNumber={selectedBedForNursing?.ipdNumber}
+          savedData={selectedBedForNursing?.nursesOrdersData?.vitalCharts}
           onSubmit={handleVitalChartsSubmit}
         />
       )}
@@ -1920,6 +2317,7 @@ const IPDBedManagement: React.FC = () => {
           patient={selectedPatientForNursing}
           bedNumber={selectedBedForNursing.number}
           ipdNumber={selectedBedForNursing?.ipdNumber}
+          savedData={selectedBedForNursing?.nursesOrdersData?.intakeOutput}
           onSubmit={handleIntakeOutputSubmit}
         />
       )}
@@ -1936,6 +2334,7 @@ const IPDBedManagement: React.FC = () => {
           patient={selectedPatientForNursing}
           bedNumber={selectedBedForNursing.number}
           ipdNumber={selectedBedForNursing?.ipdNumber}
+          savedData={selectedBedForNursing?.nursesOrdersData?.medicationChart}
           onSubmit={handleMedicationChartSubmit}
         />
       )}
@@ -1952,6 +2351,7 @@ const IPDBedManagement: React.FC = () => {
           patient={selectedPatientForNursing}
           bedNumber={selectedBedForNursing.number}
           ipdNumber={selectedBedForNursing?.ipdNumber}
+          savedData={selectedBedForNursing?.nursesOrdersData?.carePlan}
           onSubmit={handleCarePlanSubmit}
         />
       )}
@@ -1968,6 +2368,7 @@ const IPDBedManagement: React.FC = () => {
           patient={selectedPatientForNursing}
           bedNumber={selectedBedForNursing.number}
           ipdNumber={selectedBedForNursing?.ipdNumber}
+          savedData={selectedBedForNursing?.nursesOrdersData?.diabeticChart}
           onSubmit={handleDiabeticChartSubmit}
         />
       )}
@@ -1984,11 +2385,12 @@ const IPDBedManagement: React.FC = () => {
           patient={selectedPatientForNursing}
           bedNumber={selectedBedForNursing.number}
           ipdNumber={selectedBedForNursing?.ipdNumber}
+          savedData={selectedBedForNursing?.nursesOrdersData?.nursesNotes}
           onSubmit={handleNursesNotesSubmit}
         />
       )}
 
-      {/* TAT Form Modal */}
+      {/* Initial Nursing Assessment Modal */}
       {showTatForm && selectedPatientForTat && selectedBedForTat && (
         <TatForm
           patientId={selectedPatientForTat.id}
@@ -1999,6 +2401,7 @@ const IPDBedManagement: React.FC = () => {
             setSelectedBedForTat(null);
           }}
           onSave={handleTatFormSubmit}
+          savedData={selectedBedForTat.tatFormData}
         />
       )}
 
@@ -2018,6 +2421,7 @@ const IPDBedManagement: React.FC = () => {
             ipdNo: selectedBedForPAC.ipdNumber || '',
             roomWardNo: `Bed ${selectedBedForPAC.number}`
           }}
+          savedData={selectedBedForPAC.pacRecordData}
           onSave={handlePACRecordSubmit}
         />
       )}
@@ -2040,6 +2444,7 @@ const IPDBedManagement: React.FC = () => {
             patientId: selectedPatientForPreOpOrders.patient_id || '',
             doctorName: selectedPatientForPreOpOrders.assigned_doctor || ''
           }}
+          savedData={selectedBedForPreOpOrders.preOpOrdersData}
           onSave={handlePreOpOrdersSubmit}
         />
       )}
@@ -2062,6 +2467,7 @@ const IPDBedManagement: React.FC = () => {
             patientId: selectedPatientForPreOpChecklist.patient_id || '',
             doctorName: selectedPatientForPreOpChecklist.assigned_doctor || ''
           }}
+          savedData={selectedBedForPreOpChecklist.preOpChecklistData}
           onSave={handlePreOpChecklistSubmit}
         />
       )}
@@ -2088,6 +2494,136 @@ const IPDBedManagement: React.FC = () => {
           onSave={handleSurgicalSafetySubmit}
         />
       )}
+
+      {/* Anaesthesia Notes Modal */}
+      {showAnaesthesiaNotes && selectedPatientForAnaesthesiaNotes && selectedBedForAnaesthesiaNotes && (
+        <AnaesthesiaNotesForm
+          isOpen={showAnaesthesiaNotes}
+          onClose={() => {
+            setShowAnaesthesiaNotes(false);
+            setSelectedPatientForAnaesthesiaNotes(null);
+            setSelectedBedForAnaesthesiaNotes(null);
+          }}
+          patientData={{
+            name: `${selectedPatientForAnaesthesiaNotes.first_name || ''} ${selectedPatientForAnaesthesiaNotes.last_name || ''}`.trim(),
+            age: selectedPatientForAnaesthesiaNotes.age || '',
+            gender: selectedPatientForAnaesthesiaNotes.gender || '',
+            ipdNo: selectedBedForAnaesthesiaNotes.ipdNumber || '',
+            roomWardNo: `Bed ${selectedBedForAnaesthesiaNotes.number}`,
+            patientId: selectedPatientForAnaesthesiaNotes.patient_id || '',
+            doctorName: selectedPatientForAnaesthesiaNotes.assigned_doctor || ''
+          }}
+          savedData={selectedBedForAnaesthesiaNotes.anaesthesiaNotesData}
+          onSave={handleAnaesthesiaNotesSubmit}
+        />
+      )}
+
+      {/* Intra Operative Notes Modal */}
+      {showIntraOperativeNotes && selectedPatientForIntraOperativeNotes && selectedBedForIntraOperativeNotes && (
+        <IntraOperativeNotesForm
+          isOpen={showIntraOperativeNotes}
+          onClose={() => {
+            setShowIntraOperativeNotes(false);
+            setSelectedPatientForIntraOperativeNotes(null);
+            setSelectedBedForIntraOperativeNotes(null);
+          }}
+          patientData={{
+            name: `${selectedPatientForIntraOperativeNotes.first_name || ''} ${selectedPatientForIntraOperativeNotes.last_name || ''}`.trim(),
+            age: selectedPatientForIntraOperativeNotes.age || '',
+            gender: selectedPatientForIntraOperativeNotes.gender || '',
+            ipdNo: selectedBedForIntraOperativeNotes.ipdNumber || '',
+            roomWardNo: `Bed ${selectedBedForIntraOperativeNotes.number}`,
+            patientId: selectedPatientForIntraOperativeNotes.patient_id || '',
+            doctorName: selectedPatientForIntraOperativeNotes.assigned_doctor || ''
+          }}
+          savedData={selectedBedForIntraOperativeNotes.intraOperativeNotesData}
+          onSave={handleIntraOperativeNotesSubmit}
+        />
+      )}
+
+      {/* Post Operative Orders Modal */}
+      {showPostOperativeOrders && selectedPatientForPostOperativeOrders && selectedBedForPostOperativeOrders && (
+        <PostOperativeOrdersForm
+          isOpen={showPostOperativeOrders}
+          onClose={() => {
+            setShowPostOperativeOrders(false);
+            setSelectedPatientForPostOperativeOrders(null);
+            setSelectedBedForPostOperativeOrders(null);
+          }}
+          patientData={{
+            name: `${selectedPatientForPostOperativeOrders.first_name || ''} ${selectedPatientForPostOperativeOrders.last_name || ''}`.trim(),
+            age: selectedPatientForPostOperativeOrders.age || '',
+            gender: selectedPatientForPostOperativeOrders.gender || '',
+            ipdNo: selectedBedForPostOperativeOrders.ipdNumber || '',
+            roomWardNo: `Bed ${selectedBedForPostOperativeOrders.number}`,
+            patientId: selectedPatientForPostOperativeOrders.patient_id || '',
+            doctorName: selectedPatientForPostOperativeOrders.assigned_doctor || ''
+          }}
+          savedData={selectedBedForPostOperativeOrders.postOperativeOrdersData}
+          onSave={handlePostOperativeOrdersSubmit}
+        />
+      )}
+
+      {/* Physiotherapy Notes Modal */}
+      {showPhysiotherapyNotes && selectedPatientForPhysiotherapyNotes && selectedBedForPhysiotherapyNotes && (
+        <PhysiotherapyNotesForm
+          isOpen={showPhysiotherapyNotes}
+          onClose={() => {
+            setShowPhysiotherapyNotes(false);
+            setSelectedPatientForPhysiotherapyNotes(null);
+            setSelectedBedForPhysiotherapyNotes(null);
+          }}
+          patientName={`${selectedPatientForPhysiotherapyNotes.first_name || ''} ${selectedPatientForPhysiotherapyNotes.last_name || ''}`.trim()}
+          bedNumber={`Bed ${selectedBedForPhysiotherapyNotes.number}`}
+          initialData={selectedBedForPhysiotherapyNotes.physiotherapyNotesData}
+          onSubmit={handlePhysiotherapyNotesSubmit}
+        />
+      )}
+
+      {/* Blood Transfusion Monitoring Modal */}
+      {showBloodTransfusion && selectedPatientForBloodTransfusion && selectedBedForBloodTransfusion && (
+        <BloodTransfusionMonitoringForm
+          isOpen={showBloodTransfusion}
+          onClose={() => {
+            setShowBloodTransfusion(false);
+            setSelectedPatientForBloodTransfusion(null);
+            setSelectedBedForBloodTransfusion(null);
+          }}
+          patient={selectedPatientForBloodTransfusion}
+          bedNumber={selectedBedForBloodTransfusion.number}
+          ipdNumber={selectedBedForBloodTransfusion.ipdNumber}
+          initialData={selectedBedForBloodTransfusion.bloodTransfusionData}
+          onSubmit={handleBloodTransfusionSubmit}
+        />
+      )}
+
+      {/* Discharge Patient Modal */}
+      <DischargePatientModal
+        admission={selectedAdmissionForDischarge}
+        isOpen={showDischargeModal}
+        onClose={() => {
+          setShowDischargeModal(false);
+          setSelectedAdmissionForDischarge(null);
+        }}
+        onDischargeSuccess={handleDischargeSuccess}
+      />
+
+      {/* Patient Admission Form Modal */}
+      <PatientAdmissionForm
+        isOpen={showPatientAdmissionForm}
+        onClose={() => {
+          setShowPatientAdmissionForm(false);
+          setSelectedPatientForAdmissionForm(null);
+          setSelectedBedForAdmissionForm(null);
+        }}
+        patient={selectedPatientForAdmissionForm}
+        bedNumber={selectedBedForAdmissionForm?.number}
+        ipdNumber={selectedBedForAdmissionForm?.ipdNumber}
+        onSubmit={(formData) => {
+          console.log('Patient Admission Form submitted:', formData);
+          toast.success('Patient admission form saved successfully!');
+        }}
+      />
     </div>
   );
 };
