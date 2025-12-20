@@ -6,12 +6,12 @@ import { supabase } from '../config/supabaseNew';
 import * as CompletePatientRecordService from '../services/completePatientRecordService';
 import MedicineDropdown from './MedicineDropdown';
 
-interface Valant2PrescriptionProps {
+interface Sevasangraha2PrescriptionProps {
   patient: PatientWithRelations;
   onClose: () => void;
 }
 
-const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onClose }) => {
+const Sevasangraha2Prescription: React.FC<Sevasangraha2PrescriptionProps> = ({ patient, onClose }) => {
   const [doctorDetails, setDoctorDetails] = useState<{specialty?: string, hospital_experience?: string}>({});
   
   // Text box states for prescription content
@@ -64,7 +64,7 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
       <!DOCTYPE html>
       <html>
         <head>
-          <title>Valant 2 Prescription - Print</title>
+          <title>Sevasangraha 2 Prescription - Print</title>
           <style>
             * {
               margin: 0;
@@ -85,7 +85,7 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
               position: relative;
               width: 297mm;
               height: 420mm;
-              background-image: url('/valant-prescription-template.png?t=${Date.now()}');
+              background-image: url('/sevasangraha-prescription-template.png?t=${Date.now()}');
               background-size: 100% 100%;
               background-position: center;
               background-repeat: no-repeat;
@@ -311,12 +311,12 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
   // Fetch department details from database
   useEffect(() => {
     const fetchDepartmentDetails = async () => {
-      console.log('🚀 Valant2 fetchDepartmentDetails called');
+      console.log('🚀 Sevasangraha2 fetchDepartmentDetails called');
       console.log('🏥 Patient assigned_department:', patient.assigned_department);
       
       if (patient.assigned_department) {
         try {
-          console.log('🔍 Valant2 Searching for department:', patient.assigned_department);
+          console.log('🔍 Sevasangraha2 Searching for department:', patient.assigned_department);
           
           // Simple exact match query first
           const { data: departments, error } = await supabase
@@ -324,29 +324,29 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
             .select('name, specialty, hospital_experience')
             .eq('name', patient.assigned_department);
           
-          console.log('📋 Valant2 Department query result:', departments);
-          console.log('📋 Valant2 Query error:', error);
+          console.log('📋 Sevasangraha2 Department query result:', departments);
+          console.log('📋 Sevasangraha2 Query error:', error);
           
           if (departments && departments.length > 0) {
             const department = departments[0];
-            console.log('✅ Valant2 Found department data:', department);
+            console.log('✅ Sevasangraha2 Found department data:', department);
             
             const newDetails = {
               specialty: department.specialty || '',
               hospital_experience: department.hospital_experience || ''
             };
             
-            console.log('📋 Valant2 Setting new state:', newDetails);
+            console.log('📋 Sevasangraha2 Setting new state:', newDetails);
             console.log('🏥 Department hospital_experience:', department.hospital_experience);
             setDoctorDetails(newDetails);
             
             // Force re-render
             setTimeout(() => {
-              console.log('📋 Valant2 State after update:', doctorDetails);
+              console.log('📋 Sevasangraha2 State after update:', doctorDetails);
               console.log('🏥 Hospital experience in state:', doctorDetails.hospital_experience);
             }, 100);
           } else {
-            console.log('❌ Valant2 No exact match, trying partial match');
+            console.log('❌ Sevasangraha2 No exact match, trying partial match');
             
             // Try alternative spelling for ORTHOPEDIC/ORTHOPAEDIC
             let searchTerm = patient.assigned_department;
@@ -356,14 +356,14 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
               searchTerm = 'ORTHOPEDIC';
             }
             
-            console.log('🔍 Valant2 Trying alternative spelling:', searchTerm);
+            console.log('🔍 Sevasangraha2 Trying alternative spelling:', searchTerm);
             
             const { data: altDepts, error: altError } = await supabase
               .from('departments')
               .select('name, specialty, hospital_experience')
               .eq('name', searchTerm);
             
-            console.log('📋 Valant2 Alternative spelling result:', altDepts);
+            console.log('📋 Sevasangraha2 Alternative spelling result:', altDepts);
             
             if (altDepts && altDepts.length > 0) {
               const department = altDepts[0];
@@ -371,7 +371,7 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
                 specialty: department.specialty || '',
                 hospital_experience: department.hospital_experience || ''
               });
-              console.log('✅ Valant2 Found with alternative spelling:', department);
+              console.log('✅ Sevasangraha2 Found with alternative spelling:', department);
             } else {
               // Finally try partial match
               const { data: partialDepts, error: partialError } = await supabase
@@ -379,7 +379,7 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
                 .select('name, specialty, hospital_experience')
                 .ilike('name', `%${patient.assigned_department}%`);
               
-              console.log('📋 Valant2 Partial match result:', partialDepts);
+              console.log('📋 Sevasangraha2 Partial match result:', partialDepts);
               
               if (partialDepts && partialDepts.length > 0) {
                 const department = partialDepts[0];
@@ -387,13 +387,13 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
                   specialty: department.specialty || '',
                   hospital_experience: department.hospital_experience || ''
                 });
-                console.log('✅ Valant2 Found partial match:', department);
+                console.log('✅ Sevasangraha2 Found partial match:', department);
               }
             }
           }
           
         } catch (error) {
-          console.error('❌ Valant2 Database error:', error);
+          console.error('❌ Sevasangraha2 Database error:', error);
         }
       }
     };
@@ -409,9 +409,9 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
         const savedPatientRecord = await CompletePatientRecordService.getCompletePatientRecord(patient.patient_id);
         
         if (savedPatientRecord) {
-          console.log('✅ Valant2 Found Complete Patient Record data in database:', savedPatientRecord);
+          console.log('✅ Sevasangraha2 Found Complete Patient Record data in database:', savedPatientRecord);
           
-          // Map Complete Patient Record data to Valant2 prescription format
+          // Map Complete Patient Record data to Sevasangraha2 prescription format
           let mappedChiefComplaints = '';
           let mappedDiagnosis = '';
           let mappedAdvice = '';
@@ -502,15 +502,15 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
           setAdvice(mappedAdvice);
           setPrescriptionText(mappedPrescriptionText);
           
-          toast.success('✅ Valant2: Loaded data from Complete Patient Record database!');
-          console.log('✅ Valant2: Successfully mapped Complete Patient Record database to prescription format');
+          toast.success('✅ Sevasangraha2: Loaded data from Complete Patient Record database!');
+          console.log('✅ Sevasangraha2: Successfully mapped Complete Patient Record database to prescription format');
         } else {
-          console.log('ℹ️ Valant2: No Complete Patient Record found for patient:', patient.patient_id);
+          console.log('ℹ️ Sevasangraha2: No Complete Patient Record found for patient:', patient.patient_id);
         }
         
       } catch (error) {
-        console.error('❌ Valant2: Error loading Complete Patient Record:', error);
-        toast.error('Valant2: Error loading Complete Patient Record data');
+        console.error('❌ Sevasangraha2: Error loading Complete Patient Record:', error);
+        toast.error('Sevasangraha2: Error loading Complete Patient Record data');
       }
     };
     
@@ -631,7 +631,7 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
             id="prescription-content" 
             className="relative w-full h-[700px] bg-cover bg-center bg-no-repeat border-2 border-gray-300 print:w-[297mm] print:h-[420mm] print:border-0"
             style={{ 
-              backgroundImage: `url(/valant-prescription-template.png?t=${Date.now()})`,
+              backgroundImage: `url(/sevasangraha-prescription-template.png?t=${Date.now()})`,
               backgroundSize: '100% 100%',
               backgroundPosition: 'center'
             }}
@@ -746,4 +746,4 @@ const Valant2Prescription: React.FC<Valant2PrescriptionProps> = ({ patient, onCl
   );
 };
 
-export default Valant2Prescription;
+export default Sevasangraha2Prescription;
